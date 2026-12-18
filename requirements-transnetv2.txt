@@ -1,0 +1,17 @@
+# modules/scenedetect/requirements-transnetv2.txt
+# 可选依赖：仅当 params.detector = "transnetv2" 时需要。
+# daemon 不消费本文件（runtime.requirements 指向 requirements.txt，backends 仅 cpu）；
+# 需用户手动安装：pip install -r requirements-transnetv2.txt
+#
+# transnetv2-pytorch 1.0.5 的 requires_dist 已核（PyPI JSON，2026-12-13）：
+#   ffmpeg-python / numpy / pandas / pillow / torch>=1.9.0 / tqdm
+# 注意：
+#   1) 该包不是上游 soCzech/TransNetV2 官方包，而是第三方 PyTorch 重实现（MIT）。
+#   2) 其 wheel 约 32.7 MB，疑内置权重（上游 .pth 约 30.5 MB）——未解压核实，标 TODO。
+#   3) ffmpeg-python 只是系统 ffmpeg 的薄封装；本 adapter 自行用 OpenCV 解码喂帧，
+#      因此不依赖系统 ffmpeg 二进制，但该包 import 链是否强依赖它未核实（TODO）。
+#   4) 平台 config/constraints.txt:41 锁 torch==2.11.0（已核）；本模块为 CPU 后端，
+#      手动安装时请与该 pin 对齐，避免与其它模块的 venv 依赖冲突。
+-r requirements.txt
+transnetv2-pytorch>=1.0.5,<1.1
+torch>=1.9.0

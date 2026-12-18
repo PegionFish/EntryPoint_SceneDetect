@@ -1,0 +1,85 @@
+# modules/scenedetect/module.toml
+# 镜头切分与关键帧抽取（PySceneDetect + 可选 TransNetV2）
+# 契约依据：docs/MODULE_SPEC.md §2/§4/§5/§6，docs/ADAPTER_API.md §1-§5
+
+[module]
+id = "scenedetect"
+name = "SceneDetect 镜头切分与关键帧"
+version = "0.1.0"
+description = "基于 PySceneDetect 的视频镜头切分与关键帧抽取，可选 TransNetV2 高精度检测器"
+# §2.1 category 枚举无"镜头/切分"类目，取最接近的现有值 video（不扩枚举）
+category = "video"
+genre = "scene-detection"
+authors = ["EntryPoint Community"]
+# SPDX：模块主体依赖 PySceneDetect（BSD-3-Clause，PyPI license_expression 已核）；
+# 可选 TransNetV2 权重为 MIT（上游 soCzech/TransNetV2）。两者许可不同，见 README「许可」。
+license = "BSD-3-Clause"
+homepage = "https://github.com/Breakthrough/PySceneDetect"
+tags = ["video", "scene", "shot", "keyframe", "transnetv2"]
+
+[runtime]
+type = "python"
+python_version = ">=3.10,<3.13"
+requirements = "requirements.txt"
+entrypoint = "adapter.py"
+start_command = "{venv_python} {MODULE_DIR}/{entrypoint}"
+
+[compute]
+backends = ["cpu"]
+default_backend = "cpu"
+# CPU 即可：PySceneDetect 为纯算法；TransNetV2 输入仅 48x27，CPU 可跑
+vram_estimate_mb = 0
+# 2026-12-13 本机实测：adapter 进程工作集 ≈80 MB（6 s / 640x360 视频，content 检测器，
+# scene_detect 0.076 s、keyframes 0.117 s）。TransNetV2 流式窗口未实测，按需上调。
+ram_estimate_mb = 256
+
+# 可选权重：仅 detector = "transnetv2" 时需要；content/adaptive/threshold 无权重。
+# TODO（未核实）：该 HF 仓库除 transnetv2-pytorch-weights.pth（HTTP 200 已核）外的其余文件
+# 未逐项检视，snapshot_download 会整仓拉取；上游权威出处为 soCzech/TransNetV2（MIT，
+# 权重经 convert_weights.py 由 TF SavedModel 转换）。若该镜像不可用，按 README「权重获取」
+# 手动放置到 models/transnetv2-v2/。
+[[models]]
+id = "transnetv2"
+capabilities = ["scene_detect", "keyframes"]
+name = "TransNetV2 (PyTorch 权重，可选)"
+source = "huggingface"
+repo_id = "Sn4kehead/TransNetV2"
+target_dir = "transnetv2-v2"
+size_estimate_mb = 30
+default = true
+
+[interface]
+type = "http"
+health_endpoint = "/health"
+ready_timeout_secs = 60
+
+[[interface.capabilities]]
+name = "scene_detect"
+extension = "video.scene_detect"
+description = "视频镜头切分，输出镜头列表（index/start_time/end_time/start_frame/end_frame/duration）"
+input_type = "video"
+output_type = "json"
+max_file_size_mb = 4096
+
+[interface.capabilities.params]
+detector = { type = "select", options = ["content", "adaptive", "threshold", "transnetv2"], default = "content", description = "检测器：content/adaptive/threshold 为 PySceneDetect 算法；transnetv2 需权重" }
+min_scene_len = { type = "integer", default = 15, min = 1, max = 100000, description = "最小镜头时长（帧），短于此的切点被合并" }
+threshold = { type = "float", default = 0.0, min = 0.0, max = 255.0, step = 0.5, description = "检测阈值；0 = 用检测器默认值（content 27 / adaptive 3 / threshold 12 / transnetv2 0.5）" }
+output_format = { type = "select", options = ["json", "rttm", "edl"], default = "json", description = "非 json 时按模块产物协议写文件（output_path 由执行器注入）" }
+
+[[interface.capabilities]]
+name = "keyframes"
+description = "按镜头抽取关键帧图片，输出单张 / 序列目录 / zip（响应恒为 output_type=file）"
+input_type = "video"
+output_type = "image"
+max_file_size_mb = 4096
+
+[interface.capabilities.params]
+scenes = { type = "string", default = "", description = "镜头列表 JSON（scene_detect 的 scenes 数组）；留空则按下列检测参数现场检测" }
+strategy = { type = "select", options = ["first", "middle", "even"], default = "first", description = "抽帧策略：每镜首帧 / 中帧 / 均匀 N 帧" }
+frames_per_scene = { type = "integer", default = 1, min = 1, max = 64, description = "strategy=even 时每镜抽取的帧数" }
+image_format = { type = "select", options = ["jpg", "png"], default = "jpg", description = "输出图片格式" }
+output_mode = { type = "select", options = ["single", "sequence", "zip"], default = "zip", description = "single=恰好 1 帧时输出单图；sequence=输出目录；zip=打包为单个 zip（推荐）" }
+detector = { type = "select", options = ["content", "adaptive", "threshold", "transnetv2"], default = "content", description = "scenes 留空时使用的检测器" }
+min_scene_len = { type = "integer", default = 15, min = 1, max = 100000, description = "scenes 留空时的最小镜头时长（帧）" }
+threshold = { type = "float", default = 0.0, min = 0.0, max = 255.0, step = 0.5, description = "scenes 留空时的检测阈值；0 = 检测器默认值" }

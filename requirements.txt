@@ -1,0 +1,9 @@
+# modules/scenedetect/requirements.txt
+# 基础依赖（CPU）。scenedetect 0.7.4 的 requires_dist 已核（PyPI JSON，2026-12-13）：
+#   click!=8.3.0,~=8.0 / numpy / opencv-python / platformdirs / tqdm
+#   extras: pyav(av>=9.2) / moviepy
+# opencv-python 轮子自带 FFmpeg 解码库，基础路径无需系统 ffmpeg 二进制。
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+scenedetect>=0.7.4,<0.8

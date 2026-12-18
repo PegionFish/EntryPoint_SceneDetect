@@ -1,0 +1,21 @@
+# Python 运行产物
+__pycache__/
+*.pyc
+.pytest_cache/
+.pytest-tmp/
+
+# 本地虚拟环境（依赖安装目录，不入模块仓）
+.venv/
+venv/
+
+# 模型权重：module.toml [[models]].target_dir 全部覆盖，权重绝不入库
+#   transnetv2-v2  ← TransNetV2（MIT，可选）
+transnetv2-v2/
+transnetv2/
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+
+# 运行产物（缺省输出目录）
+output/
